@@ -44,6 +44,8 @@ function! s:Guess(source, detected, lines) abort
   let waiting_on = ''
   let prev_indent = -1
   let prev_line = ''
+  let list_indent = -1
+  let list_pattern = a:source ==# a:detected.bufname && &l:formatoptions =~# 'n' ? &l:formatlistpat : ''
 
   for line in a:lines
     if len(waiting_on)
@@ -81,6 +83,23 @@ function! s:Guess(source, detected, lines) abort
     endif
 
     let indent = len(matchstr(substitute(line, '\t', softtab, 'g'), '^ *'))
+    if !empty(list_pattern)
+      let list_end = matchend(line, list_pattern)
+      if list_end > 0
+        let list_indent = 0
+        for char in split(strpart(line, 0, list_end), '\zs')
+          let list_indent += char ==# "\t" ? tabstop - list_indent % tabstop :
+                \ exists('*strdisplaywidth') ? strdisplaywidth(char) : strlen(char)
+        endfor
+        if list_indent <= indent
+          let list_indent = -1
+        endif
+      elseif indent == list_indent
+        continue
+      else
+        let list_indent = -1
+      endif
+    endif
     if line =~# '^\t'
       let heuristics.hard += 1
     elseif line =~# '^' . softtab
